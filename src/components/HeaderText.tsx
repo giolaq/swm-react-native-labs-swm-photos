@@ -1,6 +1,7 @@
 import { colors } from "@/config/colors";
 import { PropsWithChildren } from "react";
 import { StyleProp, StyleSheet, Text, TextStyle } from "react-native";
+import { scaledPixels } from "@/hooks/useScale";
 
 type HeaderTextProps = PropsWithChildren & {
   style?: StyleProp<TextStyle>;
@@ -32,7 +33,7 @@ const styles = StyleSheet.create({
   text: {
     color: colors.blue,
     fontFamily: "Aeonik-Bold",
-    marginBottom: 4,
+    marginBottom: scaledPixels(4),
     textAlign: "center",
   },
   invertColor: {

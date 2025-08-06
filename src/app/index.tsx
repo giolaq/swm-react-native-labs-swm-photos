@@ -1,92 +1,112 @@
-import { Button } from "@/components/Button";
-import { Logo } from "@/components/Logo";
-import { SWMLogo } from "@/components/SWMLogo";
-import { LAUNCH_GALLERY_ON_START } from "@/config/constants";
-import { Href, Link, Redirect } from "expo-router";
-import React from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { EmptyGalleryList } from "@/components/EmptyGalleryList";
+import { ImagesGalleryContainer } from "@/components/ImagesGalleryContainer";
+import { ExpoImageComponent } from "@/components/image/ExpoImageComponent";
+import FocusableImage from "@/components/image/FocusableImage";
+import { scaledPixels } from "@/hooks/useScale";
+import { useCachedPhotos } from "@/providers/CachedPhotosProvider";
+import { CachedPhotoType } from "@/providers/CachedPhotosProvider/cache-service";
+import { useGalleryUISettings } from "@/providers/GalleryUISettingsProvider";
+import { FlashList } from "@shopify/flash-list";
+import * as SplashScreen from "expo-splash-screen";
+import React, { useCallback, useEffect, useState } from "react";
+import { Dimensions, Platform, View } from "react-native";
 
-const SCENARIOS = [
-  {
-    slug: "rn-image-in-scroll-view",
-    title: "RNImage in ScrollView demo",
-    path: "/list-scenarios/rn-image-in-scroll-view-demo",
-  },
-  {
-    slug: "expo-image-in-scroll-view",
-    title: "ExpoImage in ScrollView demo",
-    path: "/list-scenarios/expo-image-in-scroll-view-demo",
-  },
-  {
-    slug: "flatlist",
-    title: "FlatList demo",
-    path: "/list-scenarios/flatlist-demo",
-  },
-  {
-    slug: "flashlist",
-    title: "FlashList demo",
-    path: "/list-scenarios/flashlist-demo",
-  },
-  {
-    slug: "legend-list",
-    title: "Legend List demo",
-    path: "/list-scenarios/legendlist-demo",
-  },
-  {
-    slug: "photos-gallery",
-    title: "Photos gallery",
-    path: "/photos-gallery",
-  },
-] satisfies { slug: string; title: string; path: Href }[];
+// We can also use static dimensions here, since the window size should never change on TV
+const window = Dimensions.get("window");
 
-export default function Index() {
-  if (LAUNCH_GALLERY_ON_START) {
-    return <Redirect href="/photos-gallery" />;
-  }
+/**
+ * Duplicate of {@link FlashListLayout}
+ */
+export default function PhotosGalleryLayout() {
+  const { cachedPhotos } = useCachedPhotos();
+  const [displayedPhotos, setDisplayedPhotos] = useState<CachedPhotoType[]>([]);
+  const {
+    numberOfColumns,
+    singleImageSize,
+    listOffscreenDrawDistance,
+    galleryGap,
+  } = useGalleryUISettings();
+
+  // Perform a deferred update to overcome any race condition problems during FlashList rendering
+  useEffect(() => {
+    const id = setTimeout(() => setDisplayedPhotos(cachedPhotos), 200);
+    return () => clearTimeout(id);
+  }, [cachedPhotos]);
+
+  // Select an appropriate image component for current platform
+  const ImageComponent = Platform.isTV ? FocusableImage : ExpoImageComponent;
+
+  const renderItem = useCallback(
+    ({ item }: { item: (typeof cachedPhotos)[number]; index: number }) => (
+      <ImageComponent uri={item.cachedPhotoUri} itemSize={singleImageSize} />
+    ),
+    [singleImageSize, ImageComponent],
+  );
+
+  const keyExtractor = useCallback(
+    (item: (typeof cachedPhotos)[number]) => item.originalPhotoUri,
+    [],
+  );
+
+  const handleLoad = useCallback(() => {
+    setTimeout(() => {
+      SplashScreen.hideAsync();
+    }, 100);
+  }, []);
+
+  // We explicitely define CellRendererComponent as well as disableAutoLayout to allow to manipulate with z-index of list items
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollView}>
-        <Logo />
-
-        <View style={styles.buttonContainer}>
-          {SCENARIOS.map((scenario, idx) => (
-            <Link href={scenario.path} asChild key={`${idx}-${scenario.path}`}>
-              <Button testID={`test-${scenario.slug}`}>
-                {`${idx + 1}. ${scenario.title}`}
-              </Button>
-            </Link>
-          ))}
-        </View>
-
-        <View style={styles.footer}>
-          <Link href="/settings" asChild>
-            <Button invert>Settings</Button>
-          </Link>
-          <SWMLogo />
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    <>
+      <ImagesGalleryContainer title="Your photos">
+        <FlashList
+          data={displayedPhotos}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          numColumns={numberOfColumns}
+          estimatedItemSize={singleImageSize}
+          contentContainerStyle={{
+            paddingLeft: galleryGap,
+            ...(Platform.isTV && {
+              paddingLeft: galleryGap + window.width * 0.05,
+              paddingRight: window.width * 0.05,
+              paddingTop: scaledPixels(20),
+            }),
+          }}
+          /**
+           * @see https://shopify.github.io/flash-list/docs/usage#drawdistance
+           */
+          drawDistance={listOffscreenDrawDistance}
+          ItemSeparatorComponent={ItemSeparator}
+          ListEmptyComponent={ListEmptyComponent}
+          onLoad={handleLoad}
+          showsVerticalScrollIndicator={false}
+          CellRendererComponent={(props) => {
+            const { style, children, ...rest } = props;
+            return (
+              <View style={style} {...rest}>
+                {children}
+              </View>
+            );
+          }}
+          disableAutoLayout={true}
+        />
+      </ImagesGalleryContainer>
+    </>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollView: {
-    justifyContent: "space-between",
-    alignItems: "center",
-    rowGap: 16,
-    padding: 16,
-  },
-  buttonContainer: {
-    justifyContent: "center",
-    alignItems: "center",
-    rowGap: 16,
-    width: "100%",
-  },
-  footer: {
-    rowGap: 8,
-  },
-});
+const ItemSeparator = () => {
+  const { galleryGap } = useGalleryUISettings();
+  return <View style={{ height: galleryGap }} />;
+};
+
+const ListEmptyComponent = () => {
+  const { singleImageSize, numberOfColumns } = useGalleryUISettings();
+  return (
+    <EmptyGalleryList
+      itemSize={singleImageSize}
+      numberOfColumns={numberOfColumns}
+      numberOfItems={100}
+    />
+  );
+};

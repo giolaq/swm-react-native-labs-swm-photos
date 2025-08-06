@@ -1,3 +1,11 @@
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+
+export const BUILD_TYPE: "dev" | "release" =
+  Constants.expoConfig!.extra!.buildType;
+export const BUILD_ID_KEY = "swm_photos_gallery_build_id";
+export const BUILD_ID: string = Constants.expoConfig!.extra!.buildId;
+
 export const SWMANSION_URL = "https://swmansion.com";
 
 /**
@@ -14,5 +22,5 @@ export const PLACEHOLDER_BLURHASHES: string[] = [
   ":YIWJ$oMf8xtxFE3NHxD~UNdoft7oJRjWBoJkXfkt7ofo0WBR+WVWEWXbbofoKWCWVjZR+NbR+W;kCfkoJj@jFayafo0oeofjsj[Rjjsjsn%jZofa}bHRkayoJayWCbHfkfk",
 ];
 
-export const LAUNCH_GALLERY_ON_START =
-  process.env.EXPO_PUBLIC_LAUNCH_GALLERY_ON_START === "true";
+export const USE_WIDE_SCREEN = (Platform.isTV ||
+  Platform.OS === "web") as boolean;
