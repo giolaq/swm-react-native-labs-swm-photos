@@ -1,8 +1,8 @@
+import { calculateNewCachePhoto } from "@/utils/calculateNewCachePhoto/calculateNewCachePhoto";
 import logPerformance from "@/utils/logPerformance";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import pLimit from "p-limit";
 import { useCallback, useEffect, useState } from "react";
 import { useGalleryUISettings } from "../GalleryUISettingsProvider";
+import { useMediaLibraryPhotos } from "../MediaLibraryPhotosProvider";
 import {
   CachedPhotoType,
   clearCache,
@@ -10,8 +10,6 @@ import {
   loadAllPhotosFromCache,
   setPhotoInCache,
 } from "./cache-service";
-import { PixelRatio } from "react-native";
-import { useMediaLibraryPhotos } from "../MediaLibraryPhotosProvider";
 
 /**
  * Upon scenario that we have a lot of photos to process (e.g. when resetting the cache),
@@ -50,6 +48,25 @@ export const useCachedPhotos = () => {
   });
 
   const calculateCachedPhotos = useCallback(async () => {
+    /**
+     * useWindowDimensions hook sometimes might cause 2 or 3 rerenders in a short time, including the initialization stage
+     * That's why we need to be careful and check for other ongoing calculations
+     */
+    if (
+      state.cachedPhotosLoadingState === "CALCULATING" ||
+      state.cachedPhotosLoadingState === "RESTORING_FROM_CACHE"
+    ) {
+      logger.cachedPhotos.warn(
+        "❌ Calculate cached photos is already in progress, skipping",
+      );
+      return;
+    }
+
+    setState({
+      cachedPhotos: [],
+      cachedPhotosLoadingState: "CALCULATING",
+    });
+
     await logPerformance(async () => {
       let processedPhotosCount = 0;
       const photosCountToProcess = mediaLibraryPhotos.length;
@@ -98,7 +115,7 @@ export const useCachedPhotos = () => {
         `✅ Calculated ${processedPhotos.length} cached photos`,
       );
     }, ["calculateCachedPhotos"]);
-  }, [mediaLibraryPhotos, singleImageSize]);
+  }, [mediaLibraryPhotos, singleImageSize, state.cachedPhotosLoadingState]);
 
   const recalculateCachedPhotos = useCallback(async () => {
     if (
@@ -113,10 +130,6 @@ export const useCachedPhotos = () => {
 
     logger.cachedPhotos.info("🔄 Recalculating cached photos");
     await clearCache();
-    setState({
-      cachedPhotos: [],
-      cachedPhotosLoadingState: "CALCULATING",
-    });
 
     await calculateCachedPhotos();
   }, [state.cachedPhotosLoadingState, calculateCachedPhotos]);
@@ -244,42 +257,3 @@ const generateCachedPhoto = async (
 
   return cachedPhoto;
 };
-
-/**
- * This function does the actual cache calculation for a given photo.
- * It's limited to {@link CACHE_CALCULATION_PARALLELISM_LIMIT} photos at a time.
- */
-
-const calculateNewCachePhoto = async (
-  photoUri: string,
-  mipmapWidth: number,
-) => {
-  return cacheCalculationLimiter(async () => {
-    const manipulatorContext = ImageManipulator.manipulate(photoUri);
-    manipulatorContext.resize({
-      /**
-       * {@link ImageManipulator.resize} expects the width in pixels (px) and not layout size (dp).
-       */
-      width: PixelRatio.getPixelSizeForLayoutSize(mipmapWidth),
-    });
-
-    const optimizedImage = await manipulatorContext.renderAsync();
-    const result = await optimizedImage.saveAsync({
-      format: SaveFormat.JPEG,
-      compress: 0.8,
-    });
-    optimizedImage.release();
-
-    return result;
-  });
-};
-
-/**
- * Determines how many jobs will be executed in parallel.
- */
-const CACHE_CALCULATION_PARALLELISM_LIMIT = 30;
-
-/**
- * Limiter instance for cache calculations
- */
-const cacheCalculationLimiter = pLimit(CACHE_CALCULATION_PARALLELISM_LIMIT);

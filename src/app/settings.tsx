@@ -1,22 +1,30 @@
 import { Button } from "@/components/Button";
 import { HeaderText } from "@/components/HeaderText";
-import { SegmentedButton } from "@/components/SegmentedButton";
+import { Label } from "@/components/Label";
+import LoadingProgressView from "@/components/LoadingProgressView";
 import { Logo } from "@/components/Logo";
+import { SegmentedButton } from "@/components/SegmentedButton";
 import { SWMLogo } from "@/components/SWMLogo";
-import { useMediaLibraryPhotos } from "@/providers/MediaLibraryPhotosProvider";
+import { colors } from "@/config/colors";
+import { scaledPixels } from "@/hooks/useScale";
+import { useCachedPhotos } from "@/providers/CachedPhotosProvider";
 import {
   GALLERY_UI_SETTINGS,
   useGalleryUISettings,
 } from "@/providers/GalleryUISettingsProvider";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import LoadingProgressView from "@/components/LoadingProgressView";
-import { useTimersData } from "@/utils/useMeasureImageLoadTime";
-import { Label } from "@/components/Label";
-import { useCachedPhotos } from "@/providers/CachedPhotosProvider";
+import { useMediaLibraryPhotos } from "@/providers/MediaLibraryPhotosProvider";
+import * as Screen from "@/providers/ScreenDimensionsProvider";
 import { usePerformanceLogs } from "@/utils/logPerformance";
+import { useTimersData } from "@/utils/useMeasureImageLoadTime";
+import { useNavigation } from "expo-router";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SettingsLayout() {
+  // Screen dimensions - to determine which column counts to chose
+  const window = Screen.useScreenDimensions();
+  const isLandscape = Screen.mode(window) === "LANDSCAPE";
+
   const {
     galleryGap,
     setGalleryGap,
@@ -40,6 +48,13 @@ export default function SettingsLayout() {
   const { resetTimers, timersData } = useTimersData();
   const { resetLogs, performanceLogs } = usePerformanceLogs();
 
+  const navigation = useNavigation();
+
+  // Select column counts to show based on window proportions
+  const columnCounts = isLandscape
+    ? GALLERY_UI_SETTINGS.availableColumnCountsLandscape
+    : GALLERY_UI_SETTINGS.availableColumnCountsPortrait;
+
   return (
     <SafeAreaView style={styles.safeAreaView}>
       <ScrollView contentContainerStyle={styles.container}>
@@ -48,7 +63,7 @@ export default function SettingsLayout() {
         <View style={styles.optionsContainer}>
           <HeaderText>Photos gallery columns count</HeaderText>
           <SegmentedButton
-            options={GALLERY_UI_SETTINGS.availableColumnCounts.map((count) => ({
+            options={columnCounts.map((count) => ({
               label: count,
               value: count,
             }))}
@@ -140,6 +155,15 @@ export default function SettingsLayout() {
         </View>
 
         <SWMLogo />
+
+        {Platform.isTV && (
+          <Button
+            style={styles.closeButton}
+            onPress={() => navigation.goBack()}
+          >
+            Close
+          </Button>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -169,11 +193,18 @@ const styles = StyleSheet.create({
   container: {
     justifyContent: "space-between",
     alignItems: "center",
-    rowGap: 16,
-    padding: 16,
+    rowGap: scaledPixels(24),
+    padding: scaledPixels(16),
   },
   optionsContainer: {
-    rowGap: 16,
+    rowGap: scaledPixels(16),
     width: "100%",
+  },
+  closeButton: {
+    width: "25%",
+    marginTop: scaledPixels(24),
+    marginBottom: scaledPixels(12),
+    alignSelf: "center",
+    backgroundColor: colors.pink,
   },
 });

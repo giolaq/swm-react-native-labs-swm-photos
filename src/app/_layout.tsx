@@ -1,12 +1,13 @@
-import { useEffect } from "react";
-import * as SplashScreen from "expo-splash-screen";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { useEffect } from "react";
 
+import { LAUNCH_GALLERY_ON_START } from "@/config/constants";
 import { CachedPhotosProvider } from "@/providers/CachedPhotosProvider";
 import { GalleryUISettingsProvider } from "@/providers/GalleryUISettingsProvider";
 import { MediaLibraryPhotosProvider } from "@/providers/MediaLibraryPhotosProvider";
+import { ScreenDimensionsProvider } from "@/providers/ScreenDimensionsProvider";
 import "@/utils/logger";
-import { LAUNCH_GALLERY_ON_START } from "@/config/constants";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -25,18 +26,20 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <GalleryUISettingsProvider>
-      <MediaLibraryPhotosProvider>
-        <CachedPhotosProvider>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              animation: LAUNCH_GALLERY_ON_START ? "none" : "default",
-              animationDuration: LAUNCH_GALLERY_ON_START ? 0 : 500,
-            }}
-          />
-        </CachedPhotosProvider>
-      </MediaLibraryPhotosProvider>
-    </GalleryUISettingsProvider>
+    <ScreenDimensionsProvider>
+      <GalleryUISettingsProvider>
+        <MediaLibraryPhotosProvider>
+          <CachedPhotosProvider>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                animation: LAUNCH_GALLERY_ON_START ? "none" : "default",
+                animationDuration: LAUNCH_GALLERY_ON_START ? 0 : 500,
+              }}
+            />
+          </CachedPhotosProvider>
+        </MediaLibraryPhotosProvider>
+      </GalleryUISettingsProvider>
+    </ScreenDimensionsProvider>
   );
 }

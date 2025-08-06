@@ -106,14 +106,3 @@ const saveToStorage = (key: string, value: any) => {
     logger.main.error(`Failed to persist value for key "${key}":`, error);
   }
 };
-
-// const logPersistedValue = (value: any) => {
-//   if (typeof value === "object") {
-//     return Object.fromEntries(
-//       Object.entries(value).map(([key, value]) => {
-//         return [key, Array.isArray(value) ? `[${value.length} items]` : value];
-//       }),
-//     );
-//   }
-//   return String(value);
-// };
