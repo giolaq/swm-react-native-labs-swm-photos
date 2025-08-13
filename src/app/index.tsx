@@ -1,11 +1,13 @@
 import { EmptyGalleryList } from "@/components/EmptyGalleryList";
 import { ImagesGalleryContainer } from "@/components/ImagesGalleryContainer";
+import { NoPhotosMessage } from "@/components/NoPhotosMessage";
 import { ExpoImageComponent } from "@/components/image/ExpoImageComponent";
 import FocusableImage from "@/components/image/FocusableImage";
 import { scaledPixels } from "@/hooks/useScale";
 import { useCachedPhotos } from "@/providers/CachedPhotosProvider";
 import { CachedPhotoType } from "@/providers/CachedPhotosProvider/cache-service";
 import { useGalleryUISettings } from "@/providers/GalleryUISettingsProvider";
+import { useMediaLibraryPhotos } from "@/providers/MediaLibraryPhotosProvider";
 import { FlashList } from "@shopify/flash-list";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useCallback, useEffect, useState } from "react";
@@ -18,7 +20,8 @@ const window = Dimensions.get("window");
  * Duplicate of {@link FlashListLayout}
  */
 export default function PhotosGalleryLayout() {
-  const { cachedPhotos } = useCachedPhotos();
+  const { cachedPhotos, cachedPhotosLoadingState } = useCachedPhotos();
+  const { mediaLibraryPhotos, mediaLibraryLoadingState } = useMediaLibraryPhotos();
   const [displayedPhotos, setDisplayedPhotos] = useState<CachedPhotoType[]>([]);
   const {
     numberOfColumns,
@@ -53,6 +56,34 @@ export default function PhotosGalleryLayout() {
       SplashScreen.hideAsync();
     }, 100);
   }, []);
+
+  // Determine if we should show the "No Photos" message
+  const shouldShowNoPhotosMessage = 
+    mediaLibraryLoadingState === "COMPLETED" && 
+    mediaLibraryPhotos.length === 0;
+
+  // Determine if we should show loading skeletons
+  const shouldShowLoadingSkeletons = 
+    mediaLibraryLoadingState !== "COMPLETED" || 
+    (mediaLibraryPhotos.length > 0 && cachedPhotosLoadingState !== "COMPLETED");
+
+  const ListEmptyComponent = useCallback(() => {
+    if (shouldShowNoPhotosMessage) {
+      return <NoPhotosMessage />;
+    }
+    
+    if (shouldShowLoadingSkeletons) {
+      return (
+        <EmptyGalleryList
+          itemSize={singleImageSize}
+          numberOfColumns={numberOfColumns}
+          numberOfItems={100}
+        />
+      );
+    }
+
+    return null;
+  }, [shouldShowNoPhotosMessage, shouldShowLoadingSkeletons, singleImageSize, numberOfColumns]);
 
   // We explicitely define CellRendererComponent as well as disableAutoLayout to allow to manipulate with z-index of list items
   return (
@@ -98,15 +129,4 @@ export default function PhotosGalleryLayout() {
 const ItemSeparator = () => {
   const { galleryGap } = useGalleryUISettings();
   return <View style={{ height: galleryGap }} />;
-};
-
-const ListEmptyComponent = () => {
-  const { singleImageSize, numberOfColumns } = useGalleryUISettings();
-  return (
-    <EmptyGalleryList
-      itemSize={singleImageSize}
-      numberOfColumns={numberOfColumns}
-      numberOfItems={100}
-    />
-  );
 };
