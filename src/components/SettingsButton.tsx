@@ -5,9 +5,12 @@ import {
   TextStyle,
   TouchableOpacity,
   ViewStyle,
+  Platform,
+  Animated,
 } from "react-native";
 import { Image } from "expo-image";
 import { scaledPixels } from "@/hooks/useScale";
+import { useRef, useState } from "react";
 
 export type IconButtonStyles = {
   text?: TextStyle;
@@ -21,13 +24,65 @@ export type SettingsButtonProps = {
 };
 
 export function SettingsButton({ onPress, style }: SettingsButtonProps) {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const [isFocused, setIsFocused] = useState(false);
+
+  const handleFocus = () => {
+    setIsFocused(true);
+    if (Platform.isTV) {
+      Animated.spring(scaleAnim, {
+        toValue: 1.1,
+        useNativeDriver: true,
+        tension: 300,
+        friction: 10,
+      }).start();
+    }
+  };
+
+  const handleBlur = () => {
+    setIsFocused(false);
+    if (Platform.isTV) {
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+        tension: 300,
+        friction: 10,
+      }).start();
+    }
+  };
+
+  // TV-specific styles to maintain consistent colors when focused
+  const tvFocusOverride = Platform.isTV && isFocused ? {
+    backgroundColor: style?.backgroundColor || styles.buttonContainer.backgroundColor,
+  } : {};
+
+  const tvIconOverride = Platform.isTV && isFocused ? {
+    tintColor: style?.icon?.tintColor || styles.buttonIcon.tintColor,
+  } : {};
+
   return (
-    <TouchableOpacity style={[styles.buttonContainer, style]} onPress={onPress}>
-      <Image
-        source={require("@/assets/images/settings-icon.png")}
-        style={[styles.buttonIcon, style?.icon]}
-      />
-    </TouchableOpacity>
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <TouchableOpacity 
+        style={[
+          styles.buttonContainer, 
+          style,
+          tvFocusOverride
+        ]} 
+        onPress={onPress}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        activeOpacity={1}
+      >
+        <Image
+          source={require("@/assets/images/settings-icon.png")}
+          style={[
+            styles.buttonIcon, 
+            style?.icon,
+            tvIconOverride
+          ]}
+        />
+      </TouchableOpacity>
+    </Animated.View>
   );
 }
 
